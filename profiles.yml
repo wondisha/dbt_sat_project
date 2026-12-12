@@ -1,0 +1,28 @@
+# Used by dbt Projects on Snowflake. When the project runs inside Snowflake,
+# account/user/auth come from the executing session, so they stay blank.
+# No secrets belong in this file.
+#
+# `dbt parse` / `dbt compile --no-introspect`-free commands work locally with
+# this file as-is (no connection). To *run* locally against Snowflake, use
+# local/profiles.yml instead (see README).
+tpch_pipeline:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: ""
+      user: ""
+      role: DBT_ROLE
+      warehouse: DBT_WH
+      database: ANALYTICS
+      schema: DEV
+      threads: 4
+    prod:
+      type: snowflake
+      account: ""
+      user: ""
+      role: DBT_ROLE
+      warehouse: DBT_WH
+      database: ANALYTICS
+      schema: PROD
+      threads: 8

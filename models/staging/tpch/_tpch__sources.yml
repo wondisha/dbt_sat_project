@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: tpch
+    description: TPC-H benchmark data shared by Snowflake (scale factor 1, static).
+    database: SNOWFLAKE_SAMPLE_DATA
+    schema: TPCH_SF1
+    tables:
+      - name: orders
+        columns:
+          - name: o_orderkey
+            data_tests: [unique, not_null]
+      - name: lineitem
+      - name: customer
+        columns:
+          - name: c_custkey
+            data_tests: [unique, not_null]
+      - name: nation
+      - name: region
+      - name: part
+      - name: supplier

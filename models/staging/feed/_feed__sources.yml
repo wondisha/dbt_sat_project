@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: feed
+    description: >
+      Simulated upstream system. Parquet files land in @ANALYTICS.RAW.LANDING
+      and are loaded hourly by ANALYTICS.RAW.LOAD_RAW().
+    database: ANALYTICS
+    schema: RAW
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: { count: 2, period: hour }
+      error_after: { count: 6, period: hour }
+    tables:
+      - name: orders
+      - name: lineitems
+      - name: customer_updates

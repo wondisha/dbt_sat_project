@@ -1,0 +1,18 @@
+# Optional: for running dbt Core locally against Snowflake.
+#   $env:SNOWFLAKE_ACCOUNT = "<orgname-accountname>"
+#   $env:SNOWFLAKE_USER    = "<your user>"
+#   dbt debug --profiles-dir local
+# Uses SSO/browser auth by default; no passwords stored here.
+tpch_pipeline:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      authenticator: "{{ env_var('SNOWFLAKE_AUTHENTICATOR', 'externalbrowser') }}"
+      role: DBT_ROLE
+      warehouse: DBT_WH
+      database: ANALYTICS
+      schema: DEV
+      threads: 4

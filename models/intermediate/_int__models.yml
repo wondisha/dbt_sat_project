@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: int_orders
+    description: All orders (TPC-H history + feed).
+    columns:
+      - name: order_key
+        data_tests: [unique, not_null]
+
+  - name: int_line_items
+    description: All order lines (TPC-H history + feed).
+    columns:
+      - name: order_item_key
+        data_tests: [unique, not_null]
+
+  - name: int_customers
+    description: Current customer state with latest feed updates applied.
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]

@@ -1,0 +1,12 @@
+target/
+logs/
+dbt_packages/
+.user.yml
+__pycache__/
+.venv/
+# never commit credentials
+*.p8
+*.pem
+*.key
+.env
+connections.toml

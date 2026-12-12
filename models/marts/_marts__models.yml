@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: fct_order_items
+    description: >
+      One row per order line with customer geography and computed amounts.
+      Incremental (merge on order_item_key), clustered by ship_date.
+    columns:
+      - name: order_item_key
+        description: Surrogate key of order_key + line_number.
+        data_tests: [unique, not_null]
+      - name: order_key
+        data_tests: [not_null]
+      - name: net_amount
+        description: extended_price * (1 - discount)
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+
+  - name: fct_orders
+    description: One row per order with rolled-up line amounts.
+    columns:
+      - name: order_key
+        data_tests: [unique, not_null]
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_key
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              values: ["fulfilled", "open", "partial"]
+      - name: net_amount_with_tax
+        description: Sum of line net amounts including tax; should reconcile to source_total_price.
+
+  - name: dim_customers
+    description: One row per customer with geography and lifetime order metrics.
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: value_tier
+        data_tests:
+          - accepted_values:
+              values: ["never_ordered", "high_value", "mid_value", "low_value"]
+
+  - name: dim_parts
+    description: One row per part.
+    columns:
+      - name: part_key
+        data_tests: [unique, not_null]
+
+  - name: fct_revenue_by_region_month
+    description: Monthly revenue by customer region and nation.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [region_name, nation_name, order_month]
+    columns:
+      - name: net_revenue
+        data_tests: [not_null]

@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: stg_feed__orders
+    description: New orders arriving from the simulated feed.
+    columns:
+      - name: order_key
+        data_tests: [unique, not_null]
+      - name: _loaded_at
+        data_tests: [not_null]
+
+  - name: stg_feed__lineitem
+    description: Line items for feed orders.
+    columns:
+      - name: order_item_key
+        data_tests: [unique, not_null]
+      - name: order_key
+        data_tests:
+          - relationships:
+              to: ref('stg_feed__orders')
+              field: order_key
+
+  - name: stg_feed__customer_updates
+    description: Customer attribute changes (one row per change event).
+    columns:
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_tpch__customers')
+              field: customer_key

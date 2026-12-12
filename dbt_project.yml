@@ -1,0 +1,33 @@
+name: tpch_pipeline
+version: "1.0.0"
+config-version: 2
+profile: tpch_pipeline
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+snapshot-paths: ["snapshots"]
+seed-paths: ["seeds"]
+analysis-paths: ["analyses"]
+
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  tpch_pipeline:
+    staging:
+      +materialized: view
+      +schema: STAGING
+    intermediate:
+      +materialized: ephemeral
+      +schema: INTERMEDIATE
+    marts:
+      +materialized: table
+      +schema: MARTS
+
+snapshots:
+  tpch_pipeline:
+    +schema: SNAPSHOTS
+
+data_tests:
+  tpch_pipeline:
+    +store_failures: false

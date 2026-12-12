@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: stg_tpch__orders
+    description: One row per order.
+    columns:
+      - name: order_key
+        data_tests: [unique, not_null]
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_tpch__customers')
+              field: customer_key
+      - name: order_status_code
+        data_tests:
+          - accepted_values:
+              values: ["F", "O", "P"]
+
+  - name: stg_tpch__lineitem
+    description: One row per order line (order_key + line_number).
+    columns:
+      - name: order_item_key
+        data_tests: [unique, not_null]
+      - name: order_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_tpch__orders')
+              field: order_key
+      - name: return_flag
+        data_tests:
+          - accepted_values:
+              values: ["R", "A", "N"]
+
+  - name: stg_tpch__customers
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+
+  - name: stg_tpch__nations
+    columns:
+      - name: nation_key
+        data_tests: [unique, not_null]
+
+  - name: stg_tpch__regions
+    columns:
+      - name: region_key
+        data_tests: [unique, not_null]
+
+  - name: stg_tpch__parts
+    columns:
+      - name: part_key
+        data_tests: [unique, not_null]
+
+  - name: stg_tpch__suppliers
+    columns:
+      - name: supplier_key
+        data_tests: [unique, not_null]
