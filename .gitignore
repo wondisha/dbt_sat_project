@@ -1,4 +1,8 @@
 target/
+projects/*/target/
+projects/*/dbt_packages/
+projects/*/logs/
+.pytest_cache/
 logs/
 dbt_packages/
 .user.yml

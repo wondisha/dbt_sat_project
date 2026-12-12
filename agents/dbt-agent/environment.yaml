@@ -1,0 +1,10 @@
+name: dbt-agent-env
+config:
+  type: cloud
+  networking:
+    type: limited
+    # PyPI for dbt-core/dbt-snowflake (local `dbt parse`), dbt Hub + GitHub tarballs for `dbt deps`.
+    allow_package_managers: true
+    allowed_hosts:
+      - hub.getdbt.com
+      - codeload.github.com

@@ -1,0 +1,32 @@
+# Syncs agents/ (agent definition + environment) to Anthropic after a merge, then commits claude-lock.json.
+name: agent-config
+on:
+  push:
+    branches: [main]
+    paths: ["agents/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: agent-config
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest
+      - name: Apply
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: ant apply --yes agents
+      - name: Commit lock file
+        run: |
+          git add claude-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore: update claude-lock.json [skip ci]"
+          git push || echo "::warning::Could not push claude-lock.json (branch protection?). Commit it via a PR."

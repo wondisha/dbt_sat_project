@@ -1,0 +1,47 @@
+# Used by dbt Projects on Snowflake. Account/user/auth come from the executing
+# session, so they stay blank. No secrets belong in this file.
+#
+# Targets (schemas via macros/generate_schema_name.sql):
+#   dev    -> DEV_*      humans experimenting
+#   agent  -> AGENT_*    AI agent sandbox (DBT_AGENT_ROLE, AGENT_WH, capped)
+#   ci     -> CI_*       pull-request checks (DBT_AGENT_ROLE, unreviewed code)
+#   prod   -> STAGING / MARTS / ...   only via approved deploy
+tpch_pipeline:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: ""
+      user: ""
+      role: DBT_ROLE
+      warehouse: DBT_WH
+      database: ANALYTICS
+      schema: DEV
+      threads: 4
+    agent:
+      type: snowflake
+      account: ""
+      user: ""
+      role: DBT_AGENT_ROLE
+      warehouse: AGENT_WH
+      database: ANALYTICS
+      schema: AGENT
+      threads: 4
+    ci:
+      type: snowflake
+      account: ""
+      user: ""
+      role: DBT_AGENT_ROLE   # PR code is unreviewed: run it with sandbox rights only
+      warehouse: AGENT_WH
+      database: ANALYTICS
+      schema: CI
+      threads: 4
+    prod:
+      type: snowflake
+      account: ""
+      user: ""
+      role: DBT_ROLE
+      warehouse: DBT_WH
+      database: ANALYTICS
+      schema: PROD
+      threads: 8

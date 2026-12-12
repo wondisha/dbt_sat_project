@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 03_schedule.sql  —  run AFTER 02_raw_feed.sql and `snow dbt deploy`.
 --
---   snow sql -c <conn> -f setup/03_schedule.sql -D "alert_email=you@example.com"
+--   snow sql -c <conn> -f projects/tpch_pipeline/setup/03_schedule.sql -D "alert_email=you@example.com"
 --   (must be a VERIFIED email of a user in the account)
 --
 --   :00  RAW.GENERATE_FEED_HOURLY   simulated source system drops files

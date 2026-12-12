@@ -1,0 +1,8 @@
+# Orchestrator only. dbt and the Snowflake CLI are installed in their own venvs
+# (their pins conflict) and found via DBT_BIN / SNOW_BIN.
+anthropic==2.20.0
+snowflake-connector-python==5.4.0
+httpx==0.29.0
+PyYAML==6.0.4
+PyJWT[crypto]==2.15.1
+pytest==9.2.0

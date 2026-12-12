@@ -1,0 +1,29 @@
+# Hourly, 20 min after the pipeline runs: failed task runs -> autofix session; new RAW tables -> onboarding session.
+name: agent-watch
+on:
+  schedule:
+    - cron: "35 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: agent-watch
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      ANTHROPIC_WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE || 'default' }}
+      PYTHONPATH: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tools
+        with:
+          snowflake-key: ${{ secrets.SF_AGENT_KEY }}
+          agent: "true"
+      - run: SF_AGENT_KEY_FILE="$SF_KEY_FILE" "$AGENT_PY" -m dbt_agent watch

@@ -1,0 +1,42 @@
+name: New dbt project (bootstrap)
+description: Have the AI agent create a complete new dbt project on Snowflake from a source schema.
+title: "[new project] "
+labels: [new-dbt-project]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The agent profiles the source, writes `projects/<name>/` (models, tests, setup SQL, schedule)
+        and opens a PR. After you approve it, the `snowflake-infra` and `production` approvals create it in Snowflake.
+  - type: input
+    id: name
+    attributes:
+      label: Project name
+      description: Lowercase letters, digits and underscores.
+      placeholder: tpcds_pipeline
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source database.schema
+      placeholder: SNOWFLAKE_SAMPLE_DATA.TPCDS_SF10TCL
+    validations:
+      required: true
+  - type: textarea
+    id: tables
+    attributes:
+      label: Tables to include (optional)
+      description: One per line. Blank means the agent proposes a subset.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What should the marts answer?
+      placeholder: Daily store sales by item category and region
+    validations:
+      required: true
+  - type: input
+    id: schedule
+    attributes:
+      label: Schedule (cron, UTC)
+      placeholder: "0 6 * * *"

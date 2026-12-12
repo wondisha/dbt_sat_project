@@ -1,0 +1,29 @@
+# Mondays 06:00 UTC: health review (freshness, test trends, credits, slow models) posted as an issue.
+name: agent-health
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: agent-health
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      ANTHROPIC_WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE || 'default' }}
+      PYTHONPATH: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tools
+        with:
+          snowflake-key: ${{ secrets.SF_AGENT_KEY }}
+          agent: "true"
+      - run: SF_AGENT_KEY_FILE="$SF_KEY_FILE" "$AGENT_PY" -m dbt_agent health

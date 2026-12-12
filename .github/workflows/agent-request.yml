@@ -1,0 +1,48 @@
+# Starts or resumes a dbt-agent session from GitHub activity:
+#   - label an issue `dbt-agent` (or open it with a dbt-agent / new-dbt-project form)
+#   - comment `/agent <reply>` on an agent issue or PR
+#   - request changes in a review of an agent PR
+# The orchestrator checks that the person has write access before doing anything.
+name: agent-request
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+permissions:
+  contents: read
+concurrency:
+  group: agent-thread-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  run:
+    if: >-
+      (github.event_name == 'issues' && contains(fromJSON('["dbt-agent","new-dbt-project"]'), github.event.label.name)) ||
+      (github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot' && startsWith(github.event.comment.body, '/agent')) ||
+      (github.event_name == 'pull_request_review' && github.event.review.state == 'changes_requested' && startsWith(github.event.pull_request.head.ref, 'agent/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      ANTHROPIC_WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE || 'default' }}
+      AGENT_BOT_LOGIN: ${{ vars.AGENT_BOT_LOGIN || 'dbt-agent-bot[bot]' }}
+      PYTHONPATH: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tools
+        with:
+          snowflake-key: ${{ secrets.SF_AGENT_KEY }}
+          agent: "true"
+      - name: Run agent
+        run: |
+          export SF_AGENT_KEY_FILE="$SF_KEY_FILE"
+          case "${{ github.event_name }}" in
+            issues)              "$AGENT_PY" -m dbt_agent issue --number "${{ github.event.issue.number }}" ;;
+            issue_comment)       "$AGENT_PY" -m dbt_agent comment ;;
+            pull_request_review) "$AGENT_PY" -m dbt_agent review ;;
+          esac

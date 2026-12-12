@@ -1,0 +1,53 @@
+# Required status check on main. Builds every changed dbt project into CI_* schemas using the
+# agent's sandbox identity: PR code is unreviewed, so it never runs with deploy rights.
+name: ci
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  dbt:
+    runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SF_USER: DBT_AGENT_SVC
+      SF_ROLE: DBT_AGENT_ROLE
+      SF_WAREHOUSE: AGENT_WH
+      SF_SCHEMA: DBT_AGENT
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-tools
+        with:
+          snowflake-key: ${{ secrets.SF_AGENT_KEY }}
+          agent: "true"
+      - name: Agent unit tests
+        run: cd agent && "$AGENT_PY" -m pytest -q
+      - name: Build changed projects (target ci)
+        run: |
+          projects=$(.github/scripts/changed_projects.sh "${{ github.event.pull_request.base.sha }}" HEAD)
+          if [ -z "$projects" ]; then echo "No dbt project changed."; exit 0; fi
+          for p in $projects; do
+            echo "::group::$p"
+            .github/scripts/run_project.sh "$p" _CI ci
+            echo "::endgroup::"
+          done
+
+  agent-config:
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('claude-lock.json') != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest
+      - name: Plan agent changes (no apply)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: ant apply --dry-run agents

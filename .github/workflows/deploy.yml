@@ -1,0 +1,93 @@
+# Runs after a PR is merged to main. Each job waits for a human to approve its GitHub Environment
+# (Settings > Environments > required reviewers); GitHub emails the reviewers.
+name: deploy
+on:
+  push:
+    branches: [main]
+    paths: ["projects/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.p.outputs.projects }}
+      setup_sql: ${{ steps.p.outputs.setup_sql }}
+      full_refresh: ${{ steps.p.outputs.full_refresh }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base="${BEFORE:-HEAD~1}"; [ "$base" = "0000000000000000000000000000000000000000" ] && base="HEAD~1"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            projects=$(ls -d projects/*/ | cut -d/ -f2 | tr '\n' ' '); setup=""
+          else
+            projects=$(.github/scripts/changed_projects.sh "$base" HEAD | tr '\n' ' ')
+            setup=$(git diff --name-only --diff-filter=AM "$base" HEAD -- 'projects/*/setup/*.sql' | sort | tr '\n' ' ')
+          fi
+          labels=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].labels[].name' 2>/dev/null || true)
+          full_refresh=false; echo "$labels" | grep -qx full-refresh && full_refresh=true
+          echo "projects=$projects" >> "$GITHUB_OUTPUT"
+          echo "setup_sql=$setup" >> "$GITHUB_OUTPUT"
+          echo "full_refresh=$full_refresh" >> "$GITHUB_OUTPUT"
+          echo "projects: $projects | setup: $setup | full-refresh: $full_refresh"
+
+  infra:
+    needs: plan
+    if: needs.plan.outputs.setup_sql != ''
+    runs-on: ubuntu-latest
+    environment: snowflake-infra
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SF_USER: DBT_INFRA_SVC
+      SF_ROLE: DBT_INFRA_ROLE
+      SF_WAREHOUSE: DBT_WH
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tools
+        with:
+          snowflake-key: ${{ secrets.SF_INFRA_KEY }}
+      - name: Run reviewed setup scripts
+        env:
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+        run: |
+          for f in ${{ needs.plan.outputs.setup_sql }}; do
+            echo "::group::$f"
+            .github/scripts/snow.sh sql -f "$f" -D "alert_email=${ALERT_EMAIL}"
+            echo "::endgroup::"
+          done
+
+  deploy:
+    needs: [plan, infra]
+    if: always() && needs.plan.result == 'success' && needs.infra.result != 'failure' && needs.infra.result != 'cancelled' && needs.plan.outputs.projects != ''
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SF_USER: DBT_DEPLOY_SVC
+      SF_ROLE: DBT_ROLE
+      SF_WAREHOUSE: DBT_WH
+      SF_SCHEMA: DBT
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-tools
+        with:
+          snowflake-key: ${{ secrets.SF_DEPLOY_KEY }}
+      - name: Deploy and build prod
+        run: |
+          extra=""; [ "${{ needs.plan.outputs.full_refresh }}" = "true" ] && extra="--full-refresh"
+          for p in ${{ needs.plan.outputs.projects }}; do
+            echo "::group::$p"
+            .github/scripts/run_project.sh "$p" "" prod $extra
+            echo "::endgroup::"
+          done

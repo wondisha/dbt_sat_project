@@ -1,0 +1,36 @@
+name: setup-tools
+description: Install dbt, Snowflake CLI and the agent in separate venvs (their pins conflict), and write a Snowflake key file.
+inputs:
+  snowflake-key:
+    description: PEM private key of the Snowflake service user to use (empty = none)
+    required: false
+    default: ""
+  agent:
+    description: Also install the dbt-agent orchestrator
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: |
+        python -m venv "$RUNNER_TEMP/dbt" && "$RUNNER_TEMP/dbt/bin/pip" install -q "dbt-core==1.10.23" "dbt-snowflake==1.10.8"
+        python -m venv "$RUNNER_TEMP/snow" && "$RUNNER_TEMP/snow/bin/pip" install -q "snowflake-cli==3.36.0"
+        echo "DBT_BIN=$RUNNER_TEMP/dbt/bin/dbt" >> "$GITHUB_ENV"
+        echo "SNOW_BIN=$RUNNER_TEMP/snow/bin/snow" >> "$GITHUB_ENV"
+    - if: inputs.agent == 'true'
+      shell: bash
+      run: |
+        python -m venv "$RUNNER_TEMP/agent" && "$RUNNER_TEMP/agent/bin/pip" install -q -r agent/requirements.txt
+        echo "AGENT_PY=$RUNNER_TEMP/agent/bin/python" >> "$GITHUB_ENV"
+    - if: inputs.snowflake-key != ''
+      shell: bash
+      env:
+        KEY: ${{ inputs.snowflake-key }}
+      run: |
+        umask 077
+        printf '%s\n' "$KEY" > "$RUNNER_TEMP/sf_key.p8"
+        echo "SF_KEY_FILE=$RUNNER_TEMP/sf_key.p8" >> "$GITHUB_ENV"
