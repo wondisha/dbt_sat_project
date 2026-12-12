@@ -28,12 +28,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: |
-          base="${BEFORE:-HEAD~1}"; [ "$base" = "0000000000000000000000000000000000000000" ] && base="HEAD~1"
+          # Setup SQL runs only for files added or edited by a normal push. Never on manual runs or on
+          # a branch's first push (no "before" commit), and never for files that were only moved.
+          setup=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            projects=$(ls -d projects/*/ | cut -d/ -f2 | tr '\n' ' '); setup=""
+            projects=$(ls -d projects/*/ | cut -d/ -f2 | tr '\n' ' ')
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            projects=$(ls -d projects/*/ | cut -d/ -f2 | tr '\n' ' ')
+            echo "::notice::First push of this branch: deploying all projects, skipping setup SQL."
           else
-            projects=$(.github/scripts/changed_projects.sh "$base" HEAD | tr '\n' ' ')
-            setup=$(git diff --name-only --diff-filter=AM "$base" HEAD -- 'projects/*/setup/*.sql' | sort | tr '\n' ' ')
+            projects=$(.github/scripts/changed_projects.sh "$BEFORE" HEAD | tr '\n' ' ')
+            # Diff the whole tree (no pathspec) so moves into projects/ are seen as renames, not adds.
+            setup=$(git diff --name-status -M "$BEFORE" HEAD | awk '$1=="A" || $1=="M" {print $2}' \
+                    | grep -E '^projects/[^/]+/setup/[^/]+\.sql$' | sort | tr '\n' ' ' || true)
           fi
           labels=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].labels[].name' 2>/dev/null || true)
           full_refresh=false; echo "$labels" | grep -qx full-refresh && full_refresh=true
