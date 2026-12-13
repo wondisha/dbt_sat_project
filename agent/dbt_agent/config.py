@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def _env(name: str, default: str | None = None, *, required: bool = False) -> str:
-    value = os.environ.get(name, default)
+    value = os.environ.get(name) or default  # empty (unset GitHub var) falls back to the default
     if required and not value:
         raise RuntimeError(f"Missing required environment variable {name}")
     return value or ""

@@ -20,10 +20,19 @@ jobs:
       SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
       ANTHROPIC_WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE || 'default' }}
       PYTHONPATH: agent
+      AGENT_ID: ${{ vars.AGENT_ID }}
+      ENVIRONMENT_ID: ${{ vars.ENVIRONMENT_ID }}
     steps:
       - uses: actions/checkout@v4
+      - id: ready
+        name: Check agent is registered
+        run: |
+          if [ -f claude-lock.json ] || [ -n "${{ vars.AGENT_ID }}" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "::notice::Skipping: agent not registered yet (no claude-lock.json). Run Actions > agent-config first."; echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
       - uses: ./.github/actions/setup-tools
+        if: steps.ready.outputs.ok == 'true'
         with:
           snowflake-key: ${{ secrets.SF_AGENT_KEY }}
           agent: "true"
-      - run: SF_AGENT_KEY_FILE="$SF_KEY_FILE" "$AGENT_PY" -m dbt_agent health
+      - if: steps.ready.outputs.ok == 'true'
+        run: SF_AGENT_KEY_FILE="$SF_KEY_FILE" "$AGENT_PY" -m dbt_agent health

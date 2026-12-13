@@ -32,13 +32,22 @@ jobs:
       ANTHROPIC_WORKSPACE: ${{ vars.ANTHROPIC_WORKSPACE || 'default' }}
       AGENT_BOT_LOGIN: ${{ vars.AGENT_BOT_LOGIN || 'dbt-agent-bot[bot]' }}
       PYTHONPATH: agent
+      AGENT_ID: ${{ vars.AGENT_ID }}
+      ENVIRONMENT_ID: ${{ vars.ENVIRONMENT_ID }}
     steps:
       - uses: actions/checkout@v4
+      - id: ready
+        name: Check agent is registered
+        run: |
+          if [ -f claude-lock.json ] || [ -n "${{ vars.AGENT_ID }}" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "::error::The dbt agent is not registered yet: run Actions > agent-config first (it needs a valid ANTHROPIC_API_KEY) and let it commit claude-lock.json."; exit 1
       - uses: ./.github/actions/setup-tools
+        if: steps.ready.outputs.ok == 'true'
         with:
           snowflake-key: ${{ secrets.SF_AGENT_KEY }}
           agent: "true"
       - name: Run agent
+        if: steps.ready.outputs.ok == 'true'
         run: |
           export SF_AGENT_KEY_FILE="$SF_KEY_FILE"
           case "${{ github.event_name }}" in
