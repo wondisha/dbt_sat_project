@@ -1,0 +1,31 @@
+# Run once (Actions > setup-labels > Run workflow): creates the labels the issue forms and the agent use.
+# Issue forms silently skip labels that don't exist, so the agent would never be triggered without them.
+name: setup-labels
+on:
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          while IFS='|' read -r name color desc; do
+            if gh label create "$name" --repo "$REPO" --color "$color" --description "$desc" 2>/dev/null; then
+              echo "created $name"
+            else
+              gh label edit "$name" --repo "$REPO" --color "$color" --description "$desc" && echo "updated $name"
+            fi
+          done <<'LABELS'
+          dbt-agent|5319e7|Work for the AI dbt agent (starts a session)
+          new-dbt-project|1d76db|Agent bootstraps a new dbt project
+          pipeline-failure|d73a4a|Failed Snowflake task run (agent autofix)
+          source-onboarding|0e8a16|New RAW table for the agent to onboard
+          health-report|c5def5|Weekly pipeline health review
+          from-dbt-agent|bfdadc|Issue opened by the agent
+          needs-infra|fbca04|PR includes setup SQL (snowflake-infra approval)
+          full-refresh|b60205|Deploy with --full-refresh (cost gate)
+          LABELS
